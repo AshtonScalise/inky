@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/inky-logo.svg" alt="Inky logo: a squid on a hexagon" width="160"></p>
+
 # Inky
 
 Puts your Google ADK agent in a live meeting. Inky joins an online meeting, keeps a live transcript, and listens
