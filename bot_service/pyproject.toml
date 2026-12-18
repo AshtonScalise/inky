@@ -1,7 +1,7 @@
 [project]
 name = "inky-bot-service"
 version = "0.1.0"
-description = "Inky: receives Attendee meeting-bot webhooks, stores the live transcript and serves it on request."
+description = "Inky bot service: meeting webhooks in, live transcript and wake-word questions out to a Google ADK agent."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
