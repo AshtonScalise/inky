@@ -37,6 +37,11 @@ CAPTION_SETTINGS = {
 }
 
 
+# When the bot leaves on its own (Attendee's defaults, made explicit): alone in the meeting for a minute, or left
+# waiting in the lobby for 10 minutes. Attendee's silence rule (leave after 10 quiet minutes) also stays on.
+AUTO_LEAVE = {"only_participant_in_meeting_timeout_seconds": 60, "waiting_room_timeout_seconds": 600}
+
+
 def parse_utterance(data: dict) -> ProviderUtterance:
     """Turn Attendee's transcript item (webhook `data` or API list item) into a ProviderUtterance."""
     return ProviderUtterance(
@@ -80,6 +85,7 @@ class AttendeeProvider:
             "bot_name": bot_name,
             "recording_settings": {"format": "none"},
             "webhooks": [{"url": webhook_url, "triggers": WEBHOOK_TRIGGERS}],
+            "automatic_leave_settings": AUTO_LEAVE,
         }
         platform = platform_from_url(meeting_url)
         if platform in CAPTION_SETTINGS:

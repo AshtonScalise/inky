@@ -1,8 +1,20 @@
 # Inky
 
-A meeting bot for Google ADK agents. Inky joins an online meeting, keeps a live transcript, and listens for its
-name. When someone says "Hey Inky, ..." (or "..., Inky?", or types `@inky ...` in chat), the question goes to an
-ADK agent along with the two minutes of conversation before it, and the answer is posted in the meeting chat.
+Puts your Google ADK agent in a live meeting. Inky joins an online meeting, keeps a live transcript, and listens
+for its name. When someone says "Hey Inky, ..." (or "..., Inky?", or types `@inky ...` in chat), the question goes
+to your ADK agent along with the two minutes of conversation before it, and the answer is posted in the meeting
+chat.
+
+ADK can already serve agents in Teams *chat* (its experimental `TeamsRunner`); what it lacks is a presence in the
+live meeting itself: hearing a spoken question, knowing what was just said, and answering while the meeting goes
+on. That is the gap Inky fills. The agent is yours: bring one with your own tools, RAG or MCP servers, and Inky
+bridges it into the meeting.
+
+| Platform | Status |
+|---|---|
+| Microsoft Teams (free, teams.live.com) | Tested live: captions, spoken and chat wake, formatted answers, join notice |
+| Microsoft Teams (work accounts) | Untested; the tenant may block guest bots, so check with IT |
+| Google Meet, Zoom | Supported by Attendee and wired up here, but not yet tried in a real meeting |
 
 ```
 meeting (Teams / Meet / Zoom)
@@ -17,10 +29,16 @@ Attendee (Docker, :8000)  -- signed webhooks -->  bot service (:8090)  -- /run -
   and supplies captions and chat. It sits behind a `MeetingProvider` interface, so it can be replaced.
 - **bot service** (`bot_service/`) stores the transcript, detects the wake word and talks to the agent. Any ADK app
   served by `adk api_server` works (`INKY_ADK_APP`).
-- **agent** (`agent/inky_agent/`) is a small ADK agent. Its tools read the meeting (`get_transcript`,
-  `search_transcript`, `get_meeting_info`) and indexed code (`search_code`, `read_code`).
+- **agent** (`agent/inky_agent/`) is a sample ADK agent; point `INKY_ADK_APP` at your own to replace it. Its tools
+  read the meeting (`get_transcript`, `search_transcript`, `get_meeting_info`), indexed code (`search_code`,
+  `read_code`) and git history (`list_commits`, `show_commit`).
 
-Status: a working prototype on Windows with Teams. See [PLAN.md](PLAN.md) for the plan and the phase findings.
+When Inky joins it says so in chat ("I read this meeting's live captions, no audio is recorded"; change or turn off
+with `INKY_JOIN_MESSAGE`). Answers are formatted for each chat: bold, lists and links in Teams, plain text
+elsewhere. Inky leaves by itself after a minute alone in the meeting, 10 quiet minutes, or 10 minutes unadmitted
+in the lobby.
+
+Status: a working prototype, run on Windows. See [PLAN.md](PLAN.md) for the plan and the phase findings.
 
 ## Setup (once)
 
@@ -81,6 +99,24 @@ Only files git tracks are indexed (never `.env`), and indexes stay on this machi
 command after code changes; the running agent picks the new index up by itself. To search work repos, index them
 the same way. The index is deliberately simple (see `agent/inky_agent/code_index.py`), so it can be swapped for
 embeddings or a hosted search without changing the tools.
+
+## Bring your own agent and tools
+
+Inky passes each question to an ADK app; set `INKY_ADK_APP` (and `INKY_ADK_URL`) to use yours instead of the
+sample. Its tools are its own business: RAG, search, or any MCP server through ADK's `McpToolset` (needs
+`pip install mcp`). Keep tools read-only, or allow only the read-only ones, because anyone in the meeting can ask
+Inky to use them:
+
+```python
+from google.adk.tools.mcp_tool import McpToolset, StdioConnectionParams
+from mcp import StdioServerParameters
+
+docs = McpToolset(
+    connection_params=StdioConnectionParams(server_params=StdioServerParameters(command="my-docs-mcp-server")),
+    tool_filter=["search_docs", "read_doc"],   # only these tools reach the agent
+)
+root_agent = Agent(name="my_agent", model="gemini-3.5-flash", instruction="...", tools=[docs])
+```
 
 ## API
 

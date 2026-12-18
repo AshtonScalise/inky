@@ -105,7 +105,7 @@ def create_app(settings: Settings | None = None, store: Store | None = None,
         agent = AdkClient(settings.adk_url, settings.adk_app, timeout_s=settings.adk_timeout_s)
     sent_chat = SentChatTracker()
     wake = WakeService(store, provider, sent_chat, wake=settings.wake_config(), ack_in_chat=settings.ack_in_chat,
-                       agent=agent)
+                       agent=agent, join_message=settings.join_message.replace("{name}", settings.bot_name))
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):

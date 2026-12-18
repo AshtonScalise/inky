@@ -55,11 +55,12 @@ def build_prompt(speaker: str | None, question: str, kind: str, wake_ts_ms: int,
 class WakeService:
     def __init__(self, store: Store, provider: MeetingProvider, sent_chat: SentChatTracker,
                  wake: WakeConfig | None = None, ack_in_chat: bool = True,
-                 agent: AgentBackend | None = None, agent_workers: int = 4):
+                 agent: AgentBackend | None = None, agent_workers: int = 4, join_message: str = ""):
         self.store = store
         self.provider = provider
         self.sent_chat = sent_chat
         self.ack_in_chat = ack_in_chat
+        self.join_message = join_message
         self.agent = agent
         self.detector_cfg = DetectorConfig(wake=wake or WakeConfig())
         self._detectors: dict[str, tuple[WakeDetector, threading.Lock]] = {}
@@ -83,6 +84,11 @@ class WakeService:
             self.agent.forget(meeting_id)
 
     # ---------- inputs ----------
+    def on_joined(self, meeting_id: str) -> None:
+        """The bot is in the meeting: tell people it is there and what it does."""
+        if self.join_message:
+            self._say(meeting_id, self.join_message)
+
     def on_utterance(self, meeting: dict, speaker_id: str, speaker_name: str | None, text: str, timestamp_ms: int,
                      now: float) -> None:
         if meeting.get("bot_speaker_id") and speaker_id == meeting["bot_speaker_id"]:

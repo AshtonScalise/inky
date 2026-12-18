@@ -9,7 +9,8 @@ import logging
 import threading
 import time
 
-from .providers.attendee import parse_utterance
+from .chat_format import comparable, for_platform
+from .providers.attendee import parse_utterance, platform_from_url
 from .store import ENDED_STATES, Store
 
 log = logging.getLogger("inky.webhooks")
@@ -53,14 +54,14 @@ class SentChatTracker:
     def remember(self, meeting_id: str, text: str) -> None:
         with self._lock:
             self._live(meeting_id)
-            self._pending.setdefault(meeting_id, []).append((self._clock(), text.strip()))
+            self._pending.setdefault(meeting_id, []).append((self._clock(), comparable(text)))
 
     def claim(self, meeting_id: str, text: str) -> bool:
         """True (and the entry is used up) if the bot recently sent this text."""
         with self._lock:
-            items = self._live(meeting_id)
+            items, wanted = self._live(meeting_id), comparable(text)
             for i, (_, s) in enumerate(items):
-                if s == text.strip():
+                if s == wanted:
                     del items[i]
                     return True
             return False
@@ -71,8 +72,10 @@ class SentChatTracker:
 
 
 def send_tracked(provider, sent_chat: SentChatTracker, meeting: dict, text: str) -> None:
-    """Send a chat message as the bot, remembering it so its echo is recognised. If the send fails the entry is
-    dropped again: otherwise a human typing the same text could be mistaken for the bot."""
+    """Send a chat message (Markdown, formatted for the meeting's platform) as the bot, remembering it so its echo
+    is recognised. If the send fails the entry is dropped again: otherwise a human typing the same text could be
+    mistaken for the bot."""
+    text = for_platform(platform_from_url(meeting.get("meeting_url") or ""), text)
     sent_chat.remember(meeting["id"], text)
     try:
         provider.send_chat(meeting["provider_bot_id"], text)
@@ -140,6 +143,9 @@ def _apply(store: Store, meeting: dict, trigger: str, data: dict, sent_chat: Sen
         new_state = data.get("new_state")
         if new_state:
             store.set_state(meeting_id, new_state)
+            just_joined = str(new_state).startswith("joined") and not (meeting.get("state") or "").startswith("joined")
+            if just_joined and wake is not None:
+                wake.on_joined(meeting_id)
             if new_state in ENDED_STATES:
                 sent_chat.clear(meeting_id)
                 if wake is not None:

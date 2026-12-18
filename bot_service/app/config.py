@@ -40,6 +40,9 @@ class Settings:
     wake_name: str = "inky"
     wake_aliases: str = ""   # comma-separated caption spellings; empty = the built-in list in wake/matcher.py
     ack_in_chat: bool = True                                   # post what was heard / "Yes?" in meeting chat
+    # posted once when the bot joins, so people know it is there; "off" = none. {name} = bot_name
+    join_message: str = ("Hi, I'm **{name}**. I read this meeting's live captions (no audio is recorded) so I can "
+                         "answer questions about it. Say \"Hey {name}, ...\" or type @{name} in chat.")
     # Google ADK agent (any app served by `adk api_server`); empty URL = no agent, just echo what was heard
     adk_url: str = "http://localhost:8001"
     adk_app: str = "inky_agent"
@@ -61,7 +64,9 @@ class Settings:
             return os.environ.get(name) or file_values.get(name) or default
 
         adk_url = get("INKY_ADK_URL", cls.adk_url).rstrip("/")
+        join_message = get("INKY_JOIN_MESSAGE", cls.join_message)
         return cls(
+            join_message="" if join_message.lower() in ("none", "off") else join_message,
             attendee_url=get("ATTENDEE_URL", cls.attendee_url).rstrip("/"),
             attendee_api_key=get("ATTENDEE_API_KEY", ""),
             webhook_secret_b64=get("ATTENDEE_WEBHOOK_SECRET", ""),

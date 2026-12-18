@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app.chat_format import comparable
 from app.config import Settings
 from app.main import create_app
 from app.providers.base import CreatedBot, ProviderUtterance
@@ -41,6 +42,7 @@ class FakeProvider:
     def __init__(self, bot_id: str = FIXTURE_BOT_ID):
         self.bot_id = bot_id
         self.sent: list[str] = []
+        self.sent_raw: list[str] = []
         self.transcript: list[ProviderUtterance] = []
         self.left = False
 
@@ -52,7 +54,9 @@ class FakeProvider:
         return list(self.transcript)
 
     def send_chat(self, bot_id, message):
-        self.sent.append(message)
+        # `sent` is what people read (tags and line breaks flattened), `sent_raw` exactly what the platform got
+        self.sent_raw.append(message)
+        self.sent.append(comparable(message))
 
     def leave(self, bot_id):
         self.left = True
@@ -71,6 +75,7 @@ def store():
 
 
 def make_app(store, provider, agent=None, **settings):
+    settings.setdefault("join_message", "")  # most tests count chat messages; the join notice has its own tests
     settings = Settings(webhook_secret_b64=base64.b64encode(TEST_SECRET).decode(), adk_url="", **settings)
     return create_app(settings=settings, store=store, provider=provider, run_reconciler=False, agent=agent)
 
