@@ -3,6 +3,7 @@ name = "inky-bot-service"
 version = "0.1.0"
 description = "Inky bot service: meeting webhooks in, live transcript and wake-word questions out to a Google ADK agent."
 requires-python = ">=3.11"
+license = "Apache-2.0"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",

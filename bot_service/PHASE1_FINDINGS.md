@@ -1,6 +1,6 @@
 # Phase 1 findings (2026-12-17)
 
-Setup: Attendee at commit `2b59e3e`, running locally in Docker (dev compose). Free personal Teams meeting ("Atlas bot test") hosted from teams.live.com. A second participant ("Alex Guest" in the fixtures) joined from Chrome to provide speech. Bot `bot_VrG7BkPMTd0UeX1p`, created with `recording_settings.format = "none"`, Teams closed captions (`en-us`), and a bot-level webhook to `http://host.docker.internal:8080/webhooks/attendee`.
+Setup: Attendee at commit `2b59e3e`, running locally in Docker (dev compose). A free personal Teams meeting hosted from teams.live.com. A second participant ("Alex Guest" in the fixtures) joined from Chrome to provide speech. Bot `bot_VrG7BkPMTd0UeX1p`, created with `recording_settings.format = "none"`, Teams closed captions (`en-us`), and a bot-level webhook to `http://host.docker.internal:8080/webhooks/attendee`.
 
 **Verdict: go.** Attendee is good enough for the prototype. No fallback needed.
 

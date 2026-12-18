@@ -148,7 +148,11 @@ server, so they need no network, keys or Docker.
 
 Transcripts, chat and questions are stored in `bot_service/inky.db`, and agent sessions in
 `agent/inky_agent/.adk/`. Both stay on this machine and are git-ignored, as is `.env`. Inky records no audio: it
-reads the meeting's captions. Tell people in the meeting that Inky is listening.
+reads the meeting's captions. It announces itself in chat when it joins; still tell people that Inky is listening.
 
-Attendee is under the Elastic License 2.0: fine for personal and internal use, but not for offering as a hosted
-service.
+## License
+
+Inky is licensed under the [Apache License 2.0](LICENSE).
+
+Attendee is a separate project under the Elastic License 2.0, cloned and run next to Inky, not included in it. That
+license is fine for personal and internal use, but does not allow offering Attendee to others as a hosted service.
