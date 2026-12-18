@@ -17,8 +17,8 @@ Attendee (Docker, :8000)  -- signed webhooks -->  bot service (:8090)  -- /run -
   and supplies captions and chat. It sits behind a `MeetingProvider` interface, so it can be replaced.
 - **bot service** (`bot_service/`) stores the transcript, detects the wake word and talks to the agent. Any ADK app
   served by `adk api_server` works (`INKY_ADK_APP`).
-- **agent** (`agent/inky_agent/`) is a small ADK agent with three tools: `get_transcript`, `search_transcript`
-  and `get_meeting_info`.
+- **agent** (`agent/inky_agent/`) is a small ADK agent. Its tools read the meeting (`get_transcript`,
+  `search_transcript`, `get_meeting_info`) and indexed code (`search_code`, `read_code`).
 
 Status: a working prototype on Windows with Teams. See [PLAN.md](PLAN.md) for the plan and the phase findings.
 
@@ -43,7 +43,7 @@ Needs Windows with Docker Desktop (WSL2) and Python 3.11+.
    py -3.12 -m venv bot_service\.venv; bot_service\.venv\Scripts\pip install -e "bot_service[dev]"
    ```
    ```powershell
-   py -3.12 -m venv agent\.venv; agent\.venv\Scripts\pip install -e agent
+   py -3.12 -m venv agent\.venv; agent\.venv\Scripts\pip install -e "agent[dev]"
    ```
    Add `-e "agent[litellm]"` instead to use non-Gemini models such as Ollama (`INKY_MODEL=ollama_chat/qwen2.5:7b`).
 
@@ -65,6 +65,23 @@ Invoke-RestMethod -Method Post http://localhost:8090/meetings -ContentType appli
 In the meeting, say "Hey Inky, what have we decided so far?" Inky posts "Listening" or "On it" in chat at once,
 then the answer.
 
+## Ask about code (sample)
+
+Inky can also answer questions about code, using a local keyword index of one or more git repositories. As a
+sample, index Inky's own repo:
+
+```powershell
+agent\.venv\Scripts\inky-index . --name inky
+```
+
+Then ask in a meeting: "Hey Inky, where do we check webhook signatures?" The agent uses `search_code` to find the
+right lines and `read_code` to read more of a file, and answers with file paths and line numbers.
+
+Only files git tracks are indexed (never `.env`), and indexes stay on this machine in `agent/.index/`. Re-run the
+command after code changes; the running agent picks the new index up by itself. To search work repos, index them
+the same way. The index is deliberately simple (see `agent/inky_agent/code_index.py`), so it can be swapped for
+embeddings or a hosted search without changing the tools.
+
 ## API
 
 The API answers only this machine, unless `INKY_API_TOKEN` is set; then send it as `Authorization: Bearer <token>`.
@@ -84,7 +101,11 @@ All routes: [PLAN.md, section 4](PLAN.md#4-interfaces). All settings: [.env.exam
 cd bot_service; .\.venv\Scripts\python -m pytest -q
 ```
 
-The tests replay real (anonymised) Attendee webhooks from `bot_service/tests/fixtures`, and use a fake ADK
+```powershell
+cd agent; .\.venv\Scripts\python -m pytest -q
+```
+
+The bot service tests replay real (anonymised) Attendee webhooks from `bot_service/tests/fixtures`, and use a fake ADK
 server, so they need no network, keys or Docker.
 
 ## Data and privacy

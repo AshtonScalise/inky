@@ -48,7 +48,8 @@ def build_prompt(speaker: str | None, question: str, kind: str, wake_ts_ms: int,
     return (f"{speaker or 'Someone'} {where} at {wake_at} UTC: \"{question}\"\n\n"
             f"Transcript from the {CONTEXT_WINDOW_MS // 60000} minutes before the question:\n"
             f"{lines or '(nothing said yet)'}\n\n"
-            f"Current date and time: {time.strftime('%A %d %B %Y, %H:%M', now)} ({time.strftime('%Z', now)}).")
+            f"(For reference, not to repeat: it is {time.strftime('%A %d %B %Y, %H:%M', now)} "
+            f"{time.strftime('%Z', now)}.)")
 
 
 class WakeService:

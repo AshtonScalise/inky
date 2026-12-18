@@ -11,7 +11,7 @@ import os
 
 from google.adk.agents import Agent
 
-from . import tools
+from . import code_tools, tools
 
 
 def _model():
@@ -37,16 +37,21 @@ How to answer:
 - Name who said what. Times in the transcript are UTC; only mention times if asked.
 - If the transcript doesn't contain the answer, say so plainly. Never invent quotes, decisions or owners.
 - Simple general questions that aren't about the meeting (the date, a definition, quick facts) you may answer
-  briefly from what you know; each message ends with the current date and time.
+  briefly from what you know. Each question ends with today's date and time for reference: use it when asked
+  about the date or time, and otherwise leave it out of your answer.
 - Captions are imperfect: names and words are sometimes misheard (you may appear as "Yankee" or "Inkie").
   Read past obvious caption errors, but don't guess at important facts.
-- You can't see the screen, the chat history, or anything outside this meeting yet.
+- Questions about code ("where is X handled", "how does Y work", "what does Z do") go to search_code, then
+  read_code for more of a file. Answer with the file path and line numbers, and quote only the lines that matter.
+  Base code answers on what the tools return, not on guesses.
+- You can't see the screen or the chat history.
 """
 
 root_agent = Agent(
     name="inky",
     model=_model(),
-    description="Answers questions about the live meeting it is listening to.",
+    description="Answers questions about the live meeting it is listening to, and about indexed code.",
     instruction=INSTRUCTION,
-    tools=[tools.get_transcript, tools.search_transcript, tools.get_meeting_info],
+    tools=[tools.get_transcript, tools.search_transcript, tools.get_meeting_info,
+           code_tools.search_code, code_tools.read_code],
 )
