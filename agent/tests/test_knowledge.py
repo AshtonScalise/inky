@@ -293,3 +293,33 @@ def test_invented_commit_ids_are_dropped_from_sources(monkeypatch):
     from knowledge_agent import agent
     monkeypatch.setattr(agent, "_commit_exists", lambda sha: sha == "076d8fb")
     assert agent.tidy_answer("Fixed.\nSource: commit 63c8fb0; commit 076d8fb") == "Fixed.\n\n*Source: commit 076d8fb*"
+
+
+def test_lowercase_name_from_the_model_is_not_doubled():
+    pytest.importorskip("google.adk")
+    from knowledge_agent.agent import address
+    assert address("alexg: Every 14 days.", "alexg") == "alexg: Every 14 days."
+
+
+LIVE_ROUND_2 = '''alexg said out loud at 08:46:40 UTC: "can you answer my question about the error?"
+
+Transcript from the 2 minutes before the question:
+[08:46:22] alexg: Busy day. I was checking the hubs and I wondered what air are in dash 305 means then terrible. Then traffic was terrible.
+[08:46:34] alexg: Why does that happen on Fridays?
+[08:46:36] alexg: And who leaves a shopping cart in the middle of the parking lot, right?'''
+
+
+def test_a_misheard_hint_is_left_to_the_model(agent_module, monkeypatch):
+    calls = []
+
+    async def model(prompt):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return json.dumps({"questions": [{"line": 0, "question": "What does air are in dash 305 mean?"},
+                                             {"line": 1, "question": "Why does that happen on Fridays?"},
+                                             {"line": 2, "question": "Who leaves a shopping cart in the lot?"}]})
+        return '{"index": 0}'
+    monkeypatch.setattr(agent_module, "_ask_local", model)
+    assert find(agent_module, "can you answer my question about the error?", LIVE_ROUND_2) == (
+        "alexg", "What does air are in dash 305 mean?")
+    assert "0. What does air are in dash 305 mean?" in calls[1]

@@ -32,7 +32,8 @@ def first_name(speaker: str | None) -> str:
 
 def ack_text(speaker: str | None, question: str) -> str:
     """Posted the moment a question is captured, so people know Inky heard them (and what it heard)."""
-    return f"\U0001F440 On it, {first_name(speaker)}: \u201c{question}\u201d"
+    # the quoted question in italics, so it reads as a quote, not as Inky's words ("*" in it would break that)
+    return f"\U0001F440 On it, {first_name(speaker)}: *\u201c{question.replace('*', '')}\u201d*"
 
 
 def listening_text(speaker: str | None) -> str:

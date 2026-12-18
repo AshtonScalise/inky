@@ -109,6 +109,15 @@ greetings and statements.
 
 Reply with JSON only: {{"questions": [{{"line": <line number>, "question": "<the question>"}}]}}"""
 
+CHOOSE_QUESTION = """In a meeting, {asker} asked the assistant Inky: "{request}"
+
+Which of these earlier questions does that mean? Live captions mishear words, e.g. "air are in dash 305" for
+"error RN-305", so judge by what each question was probably about.
+
+{questions}
+
+Reply with JSON only: {{"index": <number>}}"""
+
 # remarks about the meeting itself, not questions for Inky ("can you confirm my voice is being picked up?")
 _META = re.compile(r"\b(hear (me|us)|my (voice|mic|microphone|audio|camera|video)|picked up|see my screen|"
                    r"on mute|muted|still there|you there)\b", re.I)
@@ -138,18 +147,25 @@ def _words(text: str) -> set[str]:
     return {w.lower().removesuffix("'s") for w in re.findall(r"[\w'-]+", text)}
 
 
+def _candidates(lines: list[tuple[str, str]], questions: list[dict],
+                meant: set[str] = frozenset()) -> list[tuple[int, str]]:
+    """The listed questions worth answering, as (line, question): from the person meant, not remarks about the
+    meeting, not requests to Inky, and from lines that really ask something (not a statement made a question)."""
+    found = [(int(q["line"]), str(q["question"]).strip()) for q in questions
+             if str(q.get("question", "")).strip() and str(q.get("line", "")).isdigit()
+             and 0 <= int(q["line"]) < len(lines)]
+    return [(i, q) for i, q in found if not _META.search(q) and not _META.search(lines[i][1])
+            and not _BACK_REFERENCE.search(q) and _ASKS.search(lines[i][1])
+            and (not meant or lines[i][0].lower() in meant)]
+
+
 def pick_question(request: str, lines: list[tuple[str, str]], questions: list[dict], names: set[str],
                   meant: set[str] = frozenset()) -> tuple[str, str] | None:
     """Choose the question a request means from those found in the transcript lines: not remarks about the
     meeting itself; the one matching a hint in the request ("my question about the error") if there is one;
     otherwise the latest, joined with the question the same person asked on the line straight before it (one
     question spread over two captions: "what's the last commit?" / "where should we go from here?")."""
-    found = [(int(q["line"]), str(q["question"]).strip()) for q in questions
-             if str(q.get("question", "")).strip() and str(q.get("line", "")).isdigit()
-             and 0 <= int(q["line"]) < len(lines)]
-    found = [(i, q) for i, q in found if not _META.search(q) and not _META.search(lines[i][1])
-             and not _BACK_REFERENCE.search(q) and _ASKS.search(lines[i][1])   # not a statement made a question
-             and (not meant or lines[i][0].lower() in meant)]
+    found = _candidates(lines, questions, meant)
     if not found:
         return None
     hint = _words(request) - _HINT_STOPWORDS - names
@@ -191,7 +207,19 @@ async def find_earlier_question(request: str, message: str) -> tuple[str, str] |
         try:
             listed = json.loads(await _ask_local(LIST_QUESTIONS.format(
                 lines="\n".join(f"{i}. {who}: {text}" for i, (who, text) in enumerate(lines)))))
-            picked = pick_question(request, lines, listed.get("questions", []), names, meant)
+            questions = listed.get("questions", [])
+            hint = _words(request) - _HINT_STOPWORDS - names
+            found = _candidates(lines, questions, meant)
+            if hint and len(found) > 1 and not any(hint & (_words(q) | _words(lines[i][1])) for i, q in found):
+                # a hint ("about the error") no question shares a word with, often a misheard caption: let the
+                # model judge which question it means; choosing from a short list is easy for it
+                chosen = json.loads(await _ask_local(CHOOSE_QUESTION.format(
+                    asker=asker["name"] if asker else "someone", request=request,
+                    questions="\n".join(f"{n}. {q}" for n, (_, q) in enumerate(found)))))
+                n = chosen.get("index")
+                if isinstance(n, int) and 0 <= n < len(found):
+                    return (lines[found[n][0]][0], found[n][1])
+            picked = pick_question(request, lines, questions, names, meant)
             if picked:
                 return picked
         except (httpx.HTTPError, ValueError, KeyError, AttributeError, TypeError) as exc:
@@ -318,7 +346,8 @@ def tidy_answer(text: str) -> str:
 def address(text: str, name: str) -> str:
     """Start an answer to someone else's question with their name ("John: ..."), replacing any name the model put
     there itself (small models copy example names from their instructions)."""
-    text = re.sub(r"^\s*\**[A-Z][\w-]*\**\s*:\s+", "", text)
+    if name:  # drop a name the model put in front itself, whatever its case ("alexg: ...", "**Sam**: ...")
+        text = re.sub(r"^\s*\**[A-Za-z][\w-]*\**\s*:\s+", "", text)
     return f"{name}: {text}" if name else text
 
 

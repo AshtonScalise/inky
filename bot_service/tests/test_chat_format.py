@@ -107,3 +107,10 @@ def test_bot_recognises_its_html_message_when_echoed_as_text(setup):
 def test_auto_leave_settings_sent():
     assert created_body("https://teams.live.com/meet/1")["automatic_leave_settings"] == {
         "only_participant_in_meeting_timeout_seconds": 60, "waiting_room_timeout_seconds": 600}
+
+
+def test_ack_quotes_the_question_in_italics_in_teams():
+    from app.wake.service import ack_text
+    ack = ack_text("Sam Host", "what does *RN-305* mean?")
+    assert to_teams_html(ack) == "<p>\U0001F440 On it, Sam: <i>\u201cwhat does RN-305 mean?\u201d</i></p>"
+    assert to_plain(ack) == "\U0001F440 On it, Sam: \u201cwhat does RN-305 mean?\u201d"
