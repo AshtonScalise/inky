@@ -3,7 +3,8 @@
 Puts your Google ADK agent in a live meeting. Inky joins an online meeting, keeps a live transcript, and listens
 for its name. When someone says "Hey Inky, ..." (or "..., Inky?", or types `@inky ...` in chat), the question goes
 to your ADK agent along with the two minutes of conversation before it, and the answer is posted in the meeting
-chat.
+chat. Questions asked without the wake word, spoken or typed, are part of that context, so "Inky, can you
+chime in on Sam's question?" works.
 
 ADK can already serve agents in Teams *chat* (its experimental `TeamsRunner`); what it lacks is a presence in the
 live meeting itself: hearing a spoken question, knowing what was just said, and answering while the meeting goes

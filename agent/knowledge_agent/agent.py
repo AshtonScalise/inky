@@ -60,6 +60,28 @@ knowledge = McpToolset(
 _QUESTION = re.compile(r'"(.+)"')
 
 
+_BACK_REFERENCE = re.compile(r"\b(chime in|weigh in|answer (that|this|it|him|her|them)|help (him|her|them)|"
+                             r"(last|earlier|previous|that|their|his|her|the) question|'s question|"
+                             r"what (did )?\w+ (just )?asked?)\b", re.I)
+_TRANSCRIPT_LINE = re.compile(r"^\[\d\d:\d\d:\d\d\] (?P<speaker>[^:]+): (?P<text>.+)$", re.M)
+
+
+def referenced_question(question: str, message: str) -> str | None:
+    """For a request that points back at an earlier question ("Inky, can you chime in on Sam's last question?"),
+    the most recent question in the transcript that came with it, from the person named if one is; else None."""
+    if not _BACK_REFERENCE.search(question):
+        return None
+    lines = [(m["speaker"].removesuffix(" (chat)").strip(), m["text"].strip())
+             for m in _TRANSCRIPT_LINE.finditer(message)]
+    asked = [(who, text) for who, text in lines if text.endswith("?") and "inky" not in text.lower()]
+    words = {w.lower().removesuffix("'s") for w in re.findall(r"[\w']+", question)}
+    by_name = [(who, text) for who, text in asked if any(n.lower() in words for n in who.split())]
+    pick = (by_name or asked or [None])[-1]
+    if not pick:
+        return None
+    return re.findall(r"[^.!?]*\?", pick[1])[-1].strip()  # just the question, not the line around it
+
+
 async def _call(tool_name: str, **args) -> dict:
     tool = next(t for t in await knowledge.get_tools() if t.name == tool_name)
     result = await tool.run_async(args=args, tool_context=None)
@@ -73,9 +95,13 @@ async def search_first(callback_context: CallbackContext, llm_request: LlmReques
     last = llm_request.contents[-1] if llm_request.contents else None
     if not last or last.role != "user" or not last.parts or not last.parts[0].text:
         return None  # a tool result coming back, not a new question
-    first_line = last.parts[0].text.splitlines()[0]
+    message = last.parts[0].text
+    first_line = message.splitlines()[0]
     m = _QUESTION.search(first_line)
     query = m.group(1) if m else first_line
+    earlier = referenced_question(query, message)
+    if earlier:  # "chime in on Sam's question": search for Sam's question, not for these words
+        query = earlier
     found = []
     try:
         docs = await _call("search_knowledge", query=query)
@@ -85,9 +111,10 @@ async def search_first(callback_context: CallbackContext, llm_request: LlmReques
         found += [f"[code {c['path']}, lines {c['lines']}]\n{c['code'][:1200]}" for c in code.get("matches", [])[:3]]
     except Exception as exc:  # retrieval failing must not stop the answer
         log.warning("search before answering failed: %s", exc)
+    about = f' (the earlier question "{earlier}")' if earlier else ""
     last.parts.append(types.Part(text=(
-        "\n\nSearch results for this question (from search_knowledge and search_code). Answer from these if they "
-        "answer it; otherwise use another tool or say you couldn't find it. Never fill gaps from memory.\n\n"
+        f"\n\nSearch results for this question{about} (from search_knowledge and search_code). Answer from these "
+        "if they answer it; otherwise use another tool or say you couldn't find it. Never fill gaps from memory.\n\n"
         + ("\n\n".join(found) or "(no matches)"))))
     return None
 
@@ -117,6 +144,9 @@ Where answers come from:
   read_code to see more. About changes ("what did we commit recently", "what did that commit do"):
   list_commits, then show_commit.
 - Questions about this meeting ("what did Sam say", "summarise"): get_transcript or search_transcript.
+- "Chime in on Sam's question" / "can you answer that?": find that earlier question in the transcript that came
+  with the request (lines marked (chat) were typed), then answer it as if Sam had asked you, addressing Sam by
+  name. If it isn't in the transcript, use search_transcript.
 - You have no internet access and no web search.
 
 How to answer: in the meeting chat, short and direct, 1-4 sentences or a few bullets. Cite sources in plain text,

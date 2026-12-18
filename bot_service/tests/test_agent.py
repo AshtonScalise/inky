@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.agent_client import AdkClient, AgentError, final_text, session_id_for
-from tests.conftest import caption, flushed, local_client, make_app, start_meeting
+from tests.conftest import caption, fixture_body, flushed, local_client, make_app, post_webhook, start_meeting
 
 APP = "inky_agent"
 
@@ -188,6 +188,25 @@ def test_spoken_question_answered_in_chat(agent_app, provider):
     assert 'Sam said out loud at 00:16:45 UTC: "What did Ana say?"' in prompt
     assert "[00:16:40] Ana: Friday works for me." in prompt
     assert fake.runs[0]["stateDelta"] == {"meeting_id": mid}
+
+
+def test_earlier_chat_question_is_in_context(agent_app, provider):
+    """Someone types a question without the wake word; later Inky is asked to chime in on it."""
+    client, fake = agent_app
+    mid = start_meeting(client)
+    chat = fixture_body("chat_messages.update", "chat-q", id="chat-q", text="who owns the release train?",
+                        sender_name="Ana", sender_uuid="8:guest:ana", timestamp_ms=1_001_000)
+    assert post_webhook(client, chat).json()["outcome"] == "chat_added"
+    bots = fixture_body("chat_messages.update", "chat-b", id="chat-b", text="an older bot message",
+                        sender_uuid="8:guest:inky", timestamp_ms=1_002_000)
+    client.app.state.store.set_bot_speaker_id(mid, "8:guest:inky")
+    post_webhook(client, bots)
+    caption(client, 1, "Sounds good.", 1_000_000)
+    caption(client, 2, "Can you chime in on Ana's question, Inky?", 1_005_000)
+    flushed(client)
+    prompt = fake.runs[0]["newMessage"]["parts"][0]["text"]
+    assert "[00:16:40] Sam: Sounds good.\n[00:16:41] Ana (chat): who owns the release train?" in prompt
+    assert "older bot message" not in prompt
 
 
 def test_agent_failure_apologises_and_records(agent_app, provider):

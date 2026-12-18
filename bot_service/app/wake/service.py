@@ -46,7 +46,8 @@ def build_prompt(speaker: str | None, question: str, kind: str, wake_ts_ms: int,
     now = time.localtime()
     wake_at = time.strftime("%H:%M:%S", time.gmtime(wake_ts_ms / 1000))
     return (f"{speaker or 'Someone'} {where} at {wake_at} UTC: \"{question}\"\n\n"
-            f"Transcript from the {CONTEXT_WINDOW_MS // 60000} minutes before the question:\n"
+            f"Transcript from the {CONTEXT_WINDOW_MS // 60000} minutes before the question (spoken, and typed "
+            f"lines marked (chat)):\n"
             f"{lines or '(nothing said yet)'}\n\n"
             f"(For reference, not to repeat: it is {time.strftime('%A %d %B %Y, %H:%M', now)} "
             f"{time.strftime('%Z', now)}.)")
@@ -141,10 +142,18 @@ class WakeService:
         with self._lock:
             self._futures.discard(fut)
 
+    def _context(self, meeting_id: str, wake_ts_ms: int) -> list[dict]:
+        """What was said and typed in the minutes before a question, in time order: captions plus people's chat
+        messages (not the bot's), so "Inky, can you answer Sam's question?" works whichever way Sam asked it."""
+        since, until = wake_ts_ms - CONTEXT_WINDOW_MS, wake_ts_ms - 1
+        lines = [u.as_dict() for u in self.store.transcript(meeting_id, since_ms=since, until_ms=until)]
+        lines += [{"speaker": f"{m['sender_name'] or 'Someone'} (chat)", "speaker_id": m["sender_id"],
+                   "timestamp_ms": m["timestamp_ms"], "duration_ms": None, "text": m["text"]}
+                  for m in self.store.chat(meeting_id, include_bot=False) if since <= m["timestamp_ms"] <= until]
+        return sorted(lines, key=lambda u: u["timestamp_ms"])[-CONTEXT_MAX_LINES:]
+
     def _on_request(self, ev: WakeRequest) -> None:
-        context = [u.as_dict() for u in self.store.transcript(
-            ev.meeting_id, since_ms=ev.wake_timestamp_ms - CONTEXT_WINDOW_MS, until_ms=ev.wake_timestamp_ms - 1,
-            last_n=CONTEXT_MAX_LINES)]
+        context = self._context(ev.meeting_id, ev.wake_timestamp_ms)
         req_id = self.store.add_request(ev.meeting_id, ev.speaker_name, ev.speaker_id, ev.kind, ev.question,
                                         ev.wake_timestamp_ms, context)
         log.info("wake request #%d from %s (%s): %s", req_id, ev.speaker_name, ev.kind, ev.question)

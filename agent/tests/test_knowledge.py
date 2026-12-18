@@ -117,3 +117,31 @@ def test_server_exposes_only_read_only_tools():
     assert {t.name for t in tools} == {"list_sources", "search_knowledge", "read_source", "search_code",
                                        "read_code", "list_commits", "show_commit"}
     assert all(t.annotations and t.annotations.read_only_hint for t in tools)
+
+
+# ---------- the knowledge agent's "chime in on X's question" lookup ----------
+
+PROMPT = '''Sam said out loud at 10:05:00 UTC: "can you chime in on Ana's question"
+
+Transcript from the 2 minutes before the question (spoken, and typed lines marked (chat)):
+[10:03:10] Ana (chat): what does RN-214 mean?
+[10:03:40] Sam: Good question, no idea. Who knows the on-call rota?
+[10:04:10] Lee: We should check the docs.'''
+
+
+def referenced(question):
+    pytest.importorskip("google.adk")
+    from knowledge_agent.agent import referenced_question
+    return referenced_question(question, PROMPT)
+
+
+def test_chime_in_finds_the_named_persons_question():
+    assert referenced("can you chime in on Ana's question") == "what does RN-214 mean?"
+
+
+def test_last_question_without_a_name_is_the_latest_one():
+    assert referenced("Inky, can you answer the last question?") == "Who knows the on-call rota?"
+
+
+def test_ordinary_questions_are_searched_as_asked():
+    assert referenced("what does RN-305 mean") is None
