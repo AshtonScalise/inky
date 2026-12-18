@@ -1,0 +1,17 @@
+[project]
+name = "inky-bot-service"
+version = "0.1.0"
+description = "Inky: receives Attendee meeting-bot webhooks, stores the live transcript and serves it on request."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

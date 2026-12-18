@@ -1,0 +1,29 @@
+{
+  "received_at": 1797563275.9058356,
+  "headers": {
+    "Host": "host.docker.internal:8080",
+    "User-Agent": "Attendee-Webhook/1.0",
+    "Accept-Encoding": "gzip, deflate",
+    "Accept": "*/*",
+    "Connection": "keep-alive",
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "bot_id": "bot_VrG7BkPMTd0UeX1p",
+    "bot_metadata": null,
+    "data": {
+      "duration_ms": 2511,
+      "speaker_is_host": false,
+      "speaker_name": "Alex Guest",
+      "speaker_user_uuid": null,
+      "speaker_uuid": "8:guest:ca7da4a9-4a3c-49f8-a331-9c3daea4b940",
+      "timestamp_ms": 1797563273351,
+      "transcription": {
+        "transcript": "What did I just say?"
+      }
+    },
+    "idempotency_key": "6a91ffa8-a812-4ccc-a7a4-9f9578ea6c0e",
+    "trigger": "transcript.update"
+  },
+  "anonymised": true
+}

@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+*.db
+.adk/
+.pytest_cache/
+*.log

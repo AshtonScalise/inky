@@ -1,0 +1,29 @@
+{
+  "received_at": 1797563280.7213223,
+  "headers": {
+    "Host": "host.docker.internal:8080",
+    "User-Agent": "Attendee-Webhook/1.0",
+    "Accept-Encoding": "gzip, deflate",
+    "Accept": "*/*",
+    "Connection": "keep-alive",
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "bot_id": "bot_VrG7BkPMTd0UeX1p",
+    "bot_metadata": null,
+    "data": {
+      "duration_ms": 1530,
+      "speaker_is_host": false,
+      "speaker_name": "Alex Guest",
+      "speaker_user_uuid": null,
+      "speaker_uuid": "8:guest:ca7da4a9-4a3c-49f8-a331-9c3daea4b940",
+      "timestamp_ms": 1797563279118,
+      "transcription": {
+        "transcript": "Hey Quill, any action items?"
+      }
+    },
+    "idempotency_key": "fc6f17ab-48d7-46f4-9cd8-1f69120f6805",
+    "trigger": "transcript.update"
+  },
+  "anonymised": true
+}

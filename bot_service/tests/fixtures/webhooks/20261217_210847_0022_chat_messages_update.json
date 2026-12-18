@@ -1,0 +1,29 @@
+{
+  "received_at": 1797563327.3189945,
+  "headers": {
+    "Host": "host.docker.internal:8080",
+    "User-Agent": "Attendee-Webhook/1.0",
+    "Accept-Encoding": "gzip, deflate",
+    "Accept": "*/*",
+    "Connection": "keep-alive",
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "bot_id": "bot_VrG7BkPMTd0UeX1p",
+    "bot_metadata": null,
+    "data": {
+      "additional_data": {},
+      "id": "msg_ENpbt55Q6AGcDVWQ",
+      "sender_name": "Sam Host",
+      "sender_user_uuid": null,
+      "sender_uuid": "8:live:samhost",
+      "text": "@bot what did I just say?",
+      "timestamp": 1797563327,
+      "timestamp_ms": 1797563327000,
+      "to": "everyone"
+    },
+    "idempotency_key": "75504478-013c-4e3f-9c4d-315fabed3281",
+    "trigger": "chat_messages.update"
+  },
+  "anonymised": true
+}

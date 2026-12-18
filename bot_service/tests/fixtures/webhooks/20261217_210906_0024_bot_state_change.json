@@ -1,0 +1,27 @@
+{
+  "received_at": 1797563346.6592069,
+  "headers": {
+    "Host": "host.docker.internal:8080",
+    "User-Agent": "Attendee-Webhook/1.0",
+    "Accept-Encoding": "gzip, deflate",
+    "Accept": "*/*",
+    "Connection": "keep-alive",
+    "Content-Type": "application/json",
+    "X-Webhook-Signature": "B+WmXz/b0fzuJxxB0Uyao44zWZBhSzC7kD69UHseUng=",
+    "Content-Length": "338"
+  },
+  "body": {
+    "idempotency_key": "f5cbdbd7-b679-4ccc-81d2-f5d356a9e978",
+    "bot_id": "bot_VrG7BkPMTd0UeX1p",
+    "bot_metadata": null,
+    "trigger": "bot.state_change",
+    "data": {
+      "new_state": "post_processing",
+      "old_state": "leaving",
+      "created_at": "2026-12-18T03:09:06.621936+00:00",
+      "event_type": "left_meeting",
+      "event_metadata": {},
+      "event_sub_type": null
+    }
+  }
+}

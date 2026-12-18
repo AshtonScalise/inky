@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="140 76 264 356" width="264" height="356" fill="#14294A">
+  <title>Inky (mark, single colour)</title>
+  <!-- To recolour, change fill/stroke #14294A, or replace it with currentColor when inlining the SVG. -->
+  <g transform="translate(0,-6)">
+    <path d="M200 150 L150 206 L188 202 Z"/>
+    <path d="M312 150 L362 206 L324 202 Z"/>
+    <!-- mantle with the eyes cut out -->
+    <path fill-rule="evenodd" d="M256 92 C308 126 332 186 332 248 L332 298 Q332 316 314 316 L198 316 Q180 316 180 298 L180 248 C180 186 204 126 256 92 Z M240 258 a14 14 0 1 0 -28 0 a14 14 0 1 0 28 0 Z M300 258 a14 14 0 1 0 -28 0 a14 14 0 1 0 28 0 Z"/>
+    <g fill="none" stroke="#14294A" stroke-width="18" stroke-linecap="round">
+      <path d="M200 312 C200 346 180 360 178 384 C176 408 187 418 202 412"/>
+      <path d="M228 314 C228 342 222 360 219 380"/>
+      <path d="M256 314 L256 386"/>
+      <path d="M284 314 C284 342 290 360 293 380"/>
+      <path d="M312 312 C312 346 332 360 334 384 C336 408 325 418 310 412"/>
+    </g>
+    <path d="M380 312 C388 326 394 336 394 344 A14 14 0 0 1 366 344 C366 336 372 326 380 312 Z"/>
+  </g>
+</svg>

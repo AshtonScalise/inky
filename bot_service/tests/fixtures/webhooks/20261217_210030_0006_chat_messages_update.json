@@ -1,0 +1,30 @@
+{
+  "received_at": 1797562830.1355436,
+  "headers": {
+    "Host": "host.docker.internal:8080",
+    "User-Agent": "Attendee-Webhook/1.0",
+    "Accept-Encoding": "gzip, deflate",
+    "Accept": "*/*",
+    "Connection": "keep-alive",
+    "Content-Type": "application/json",
+    "X-Webhook-Signature": "I2Y2eIM5FXP140RvudW+tjMQPoO1/eV94T+Htr0xRxc=",
+    "Content-Length": "494"
+  },
+  "body": {
+    "idempotency_key": "d670e4ed-f2d4-40db-a5d6-4b019ff5da4a",
+    "bot_id": "bot_VrG7BkPMTd0UeX1p",
+    "bot_metadata": null,
+    "trigger": "chat_messages.update",
+    "data": {
+      "id": "msg_JjZ4MTvEkLEUtG1s",
+      "to": "everyone",
+      "text": "Hi, I'm the test bot. This message was sent through the Attendee API.",
+      "timestamp": 1797562830,
+      "sender_name": "Test Воt",
+      "sender_uuid": "8:guest:8a24fdd4-9f0a-4748-8185-82b78b7f4b39",
+      "timestamp_ms": 1797562830000,
+      "additional_data": {},
+      "sender_user_uuid": null
+    }
+  }
+}

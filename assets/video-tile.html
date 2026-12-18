@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  /* Exactly the size of Attendee's fake camera canvas (1280x640), so nothing is rescaled before Teams
+     compresses it. Flat colour + big, bold shapes survive video compression much better than gradients
+     and thin text. */
+  html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+  body { background: #0e1f3d; display: flex; align-items: center; justify-content: center; gap: 56px;
+         font-family: "Segoe UI", sans-serif; }
+  img { width: 440px; height: 440px; }
+  .text { display: flex; flex-direction: column; }
+  .name { color: #ffffff; font-size: 150px; font-weight: 700; line-height: 1; letter-spacing: 1px; }
+  .tag { color: #2dd4bf; font-size: 46px; font-weight: 600; margin-top: 18px; line-height: 1.15; }
+</style></head><body>
+  <img src="inky-logo.svg" alt="">
+  <div class="text">
+    <div class="name">Inky</div>
+    <div class="tag">Say &ldquo;Hey Inky&rdquo;<br>to ask me anything</div>
+  </div>
+</body></html>
