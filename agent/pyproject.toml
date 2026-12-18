@@ -7,6 +7,7 @@ license = "Apache-2.0"
 dependencies = [
     "google-adk>=2.17.1,<3",   # tested with 2.17.1
     "httpx>=0.27",
+    "mcp>=2.3,<3",             # the knowledge MCP server and McpToolset; tested with 2.3.0
 ]
 
 [project.optional-dependencies]
@@ -18,7 +19,9 @@ dev = ["pytest>=8"]
 testpaths = ["tests"]
 
 [project.scripts]
-inky-index = "inky_agent.code_index:main"   # inky-index <repo> [--name NAME]: index a repo for the code tools
+inky-index = "inky_knowledge.code_index:main"   # inky-index <repo> [--name NAME]: index a repo for the code tools
+inky-knowledge-index = "inky_knowledge.knowledge_index:main"   # index a folder of documents (needs Ollama)
+inky-knowledge-mcp = "inky_knowledge.server:main"   # the knowledge MCP server (stdio)
 
 [tool.setuptools]
-packages = ["inky_agent"]
+packages = ["inky_agent", "inky_knowledge", "knowledge_agent"]

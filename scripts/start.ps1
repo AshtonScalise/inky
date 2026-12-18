@@ -51,9 +51,30 @@ if ($Stop) {
     return
 }
 
+function Get-Setting([string]$name, [string]$default) {
+    # environment first, then .env (same order as the services use)
+    $value = [Environment]::GetEnvironmentVariable($name)
+    if (-not $value -and (Test-Path (Join-Path $root '.env'))) {
+        $line = Get-Content (Join-Path $root '.env') | Where-Object { $_ -match "^\s*$name\s*=" } | Select-Object -Last 1
+        if ($line) { $value = ($line -split '=', 2)[1].Trim().Trim('"', "'") }
+    }
+    if ($value) { $value } else { $default }
+}
+
 New-Item -ItemType Directory -Force $run | Out-Null
 Invoke-Attendee @('up', '-d')
 'Attendee: up (http://localhost:8000)'
+
+# The local knowledge agent's model takes 30-60 s to load onto the GPU; start that now, not at the first question.
+$model = Get-Setting 'INKY_KNOWLEDGE_MODEL' 'ollama_chat/qwen3:8b'
+if ((Get-Setting 'INKY_ADK_APP' 'inky_agent') -eq 'knowledge_agent' -and $model -like 'ollama*') {
+    $body = @{ model = ($model -split '/', 2)[1]; keep_alive = '2h' } | ConvertTo-Json
+    try {
+        Start-Job { param($b) Invoke-RestMethod -Method Post http://127.0.0.1:11434/api/generate -Body $b `
+            -ContentType application/json -TimeoutSec 300 } -ArgumentList $body | Out-Null
+        "Ollama: loading $(($model -split '/', 2)[1]) in the background"
+    } catch { "Ollama: not reachable, the first question will be slow" }
+}
 
 foreach ($s in $services) {
     if (Test-Up $s.Health) { "$($s.Name): already running"; continue }

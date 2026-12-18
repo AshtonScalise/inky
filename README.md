@@ -29,9 +29,12 @@ Attendee (Docker, :8000)  -- signed webhooks -->  bot service (:8090)  -- /run -
   and supplies captions and chat. It sits behind a `MeetingProvider` interface, so it can be replaced.
 - **bot service** (`bot_service/`) stores the transcript, detects the wake word and talks to the agent. Any ADK app
   served by `adk api_server` works (`INKY_ADK_APP`).
-- **agent** (`agent/inky_agent/`) is a sample ADK agent; point `INKY_ADK_APP` at your own to replace it. Its tools
-  read the meeting (`get_transcript`, `search_transcript`, `get_meeting_info`), indexed code (`search_code`,
-  `read_code`) and git history (`list_commits`, `show_commit`).
+- **agent** (`agent/inky_agent/`) is a sample ADK agent on Gemini; point `INKY_ADK_APP` at your own to replace it.
+  Its tools read the meeting (`get_transcript`, `search_transcript`, `get_meeting_info`), indexed code
+  (`search_code`, `read_code`) and git history (`list_commits`, `show_commit`).
+- **knowledge agent** (`agent/knowledge_agent/`) is a second sample that runs entirely on this machine: a local
+  model through Ollama, with documents, code and git history served by a read-only MCP server
+  (`agent/inky_knowledge/`). See [Ask about docs and code](#ask-about-docs-and-code-local-rag-sample).
 
 When Inky joins it says so in chat ("I read this meeting's live captions, no audio is recorded"; change or turn off
 with `INKY_JOIN_MESSAGE`). Answers are formatted for each chat: bold, lists and links in Teams, plain text
@@ -83,28 +86,68 @@ Invoke-RestMethod -Method Post http://localhost:8090/meetings -ContentType appli
 In the meeting, say "Hey Inky, what have we decided so far?" Inky posts "Listening" or "On it" in chat at once,
 then the answer.
 
-## Ask about code (sample)
+## Ask about docs and code (local RAG sample)
 
-Inky can also answer questions about code, using a local keyword index of one or more git repositories. As a
-sample, index Inky's own repo:
+`knowledge_agent` answers from your team's documents and repositories without anything leaving the machine: no
+cloud model, no web search. It is a proof of concept for "an agent with specialised knowledge", built from three
+parts that can each be swapped:
+
+```
+Inky --> knowledge_agent (ADK, local model via Ollama) --MCP (stdio)--> inky-knowledge server
+                                                                          search_knowledge, read_source, list_sources
+                                                                          search_code, read_code
+                                                                          list_commits, show_commit
+```
+
+- **Retrieval** is hybrid: keywords (BM25, good at exact terms such as error codes) plus meaning (embeddings from
+  `nomic-embed-text`, good at reworded questions), fused by rank. Markdown is split by heading, so answers cite
+  the document and section. If Ollama is down, search falls back to keywords.
+- **The MCP server** (`inky-knowledge-mcp`) exposes only read-only tools, so any MCP client (another ADK agent,
+  Claude, an IDE) can use the same knowledge.
+- **The agent** searches the documents and code for every question before the model answers, so a small local
+  model can't skip the lookup and answer from memory, then calls further tools if it needs them.
+
+Setup (once): install [Ollama](https://ollama.com) (`winget install Ollama.Ollama`), then:
+
+```powershell
+ollama pull nomic-embed-text; ollama pull qwen3:8b
+```
+
+```powershell
+agent\.venv\Scripts\pip install -e "agent[dev,litellm]"
+```
+
+Index the fictional sample documents in [samples/knowledge](samples/knowledge) and Inky's own repo (re-run after
+changes; the server picks new indexes up by itself):
+
+```powershell
+agent\.venv\Scripts\inky-knowledge-index samples\knowledge --name marrowfield
+```
 
 ```powershell
 agent\.venv\Scripts\inky-index . --name inky
 ```
 
-Then ask in a meeting: "Hey Inky, where do we check webhook signatures?" The agent uses `search_code` to find the
-right lines and `read_code` to read more of a file, and answers with file paths and line numbers.
+Then start Inky with this agent (or set `INKY_ADK_APP=knowledge_agent` in `.env`):
 
-Only files git tracks are indexed (never `.env`), and indexes stay on this machine in `agent/.index/`. Re-run the
-command after code changes; the running agent picks the new index up by itself. To search work repos, index them
-the same way. The index is deliberately simple (see `agent/inky_agent/code_index.py`), so it can be swapped for
-embeddings or a hosted search without changing the tools.
+```powershell
+$env:INKY_ADK_APP = 'knowledge_agent'; .\scripts\start.ps1
+```
+
+Ask in a meeting: "Hey Inky, a hub shows RN-305, what do I do?", "when is the code freeze?", "where do we check
+webhook signatures?" or "what did we commit recently?". On an RTX 4070 with `qwen3:8b` most answers take 5-12 s;
+`start.ps1` loads the model onto the GPU at start so the first question isn't slow. Questions the documents don't
+answer get "I couldn't find it", not a guess. Use another model with `INKY_KNOWLEDGE_MODEL` (any LiteLLM model
+name, local or not).
+
+Indexes stay on this machine in `agent/.index/`. Only files git tracks are indexed (never `.env`), and
+`read_source` reads only files that are in an index.
 
 ## Bring your own agent and tools
 
 Inky passes each question to an ADK app; set `INKY_ADK_APP` (and `INKY_ADK_URL`) to use yours instead of the
-sample. Its tools are its own business: RAG, search, or any MCP server through ADK's `McpToolset` (needs
-`pip install mcp`). Keep tools read-only, or allow only the read-only ones, because anyone in the meeting can ask
+sample. Its tools are its own business: RAG, search, or any MCP server through ADK's `McpToolset` (as
+`knowledge_agent` does). Keep tools read-only, or allow only the read-only ones, because anyone in the meeting can ask
 Inky to use them:
 
 ```python

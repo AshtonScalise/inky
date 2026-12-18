@@ -11,7 +11,8 @@ import os
 
 from google.adk.agents import Agent
 
-from . import code_tools, tools
+from inky_knowledge import code_tools
+from . import tools
 
 
 def _model():

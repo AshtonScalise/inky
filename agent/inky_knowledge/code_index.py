@@ -28,10 +28,16 @@ INDEX_DIR = Path(os.getenv("INKY_CODE_INDEX_DIR", Path(__file__).resolve().paren
 CHUNK_LINES, CHUNK_STEP = 40, 30
 MAX_FILE_BYTES = 256_000
 MAX_READ_LINES = 200
+CODE_SUFFIXES = {".py", ".ps1", ".sh", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".java", ".kt", ".cs", ".rb",
+                 ".php", ".c", ".h", ".cpp", ".hpp", ".swift", ".scala", ".sql", ".toml", ".yaml", ".yml"}
+_TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$")
 SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".svg", ".pdf", ".zip", ".gz", ".db", ".lock", ".min.js"}
 SKIP_NAMES = re.compile(r"(^|/)(\.env(\..*)?|.*\.(pem|key|p12|pfx))$", re.I)  # in case one was ever committed
 STOPWORDS = {"the", "a", "an", "and", "or", "of", "to", "in", "is", "it", "for", "on", "with", "as", "be", "this",
-             "that", "by", "at", "from", "if", "not", "are", "was", "self", "none", "return", "import", "def"}
+             "that", "by", "at", "from", "if", "not", "are", "was", "self", "none", "return", "import", "def",
+             # question words: "where do we ..." would otherwise match every comment that says "we"
+             "where", "what", "how", "why", "when", "which", "who", "do", "does", "did", "we", "our", "us", "you",
+             "your", "can", "could", "should", "would", "there", "here", "about"}
 
 
 def tokens(text: str) -> list[str]:
@@ -63,7 +69,9 @@ def _indexable(repo: Path, rel: str) -> str | None:
     return data.decode("utf-8", errors="replace")
 
 
-def build_index(repo: Path, name: str | None = None) -> dict:
+def build_index(repo: Path, name: str | None = None, embed: bool = False) -> dict:
+    """Index a repository's tracked files. With embed=True each chunk also gets an embedding vector from the local
+    Ollama server, so search_code can match by meaning as well as keywords (skipped if Ollama is unavailable)."""
     repo = repo.resolve()
     chunks = []
     for rel in _tracked_files(repo):
@@ -79,8 +87,19 @@ def build_index(repo: Path, name: str | None = None) -> dict:
             if start + CHUNK_LINES >= len(lines):
                 break
     commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    return {"name": name or repo.name, "root": str(repo), "commit": commit.stdout.strip(),
+    data = {"name": name or repo.name, "root": str(repo), "commit": commit.stdout.strip(),
             "built_at": time.strftime("%Y-%m-%d %H:%M:%S"), "chunks": chunks}
+    if embed and chunks:
+        from .knowledge_index import DOC_PREFIX, EMBED_MODEL, embed as embed_texts  # needs Ollama
+        try:
+            vectors = embed_texts([f"{DOC_PREFIX}{c['path']}\n{c['text']}" for c in chunks])
+        except Exception as exc:  # Ollama not running or model missing: keyword search still works
+            print(f"no embeddings ({type(exc).__name__}: {exc}); keyword search only")
+        else:
+            for c, v in zip(chunks, vectors):
+                c["vector"] = v
+            data["embed_model"] = EMBED_MODEL
+    return data
 
 
 @dataclass
@@ -121,6 +140,11 @@ class CodeIndex:
                 f = tf[t]
                 s += self._idf[t] * f * 2.5 / (f + 1.5 * (0.25 + 0.75 * self._len[i] / self._avg))
             if s > 0:
+                # prefer source over docs and tests: plans, notes and tests describe a feature in the same words
+                # and otherwise win "where is X done" questions over the code that does X
+                path = self.chunks[i]["path"]
+                if Path(path).suffix.lower() in CODE_SUFFIXES and not _TEST_PATH.search(path):
+                    s *= 1.5
                 scored.append((s, i))
         hits, seen = [], set()
         for s, i in sorted(scored, reverse=True):
@@ -151,8 +175,9 @@ class CodeIndex:
 class IndexSet:
     """Every index in a directory, reloaded when a file changes (so a rebuild needs no agent restart)."""
 
-    def __init__(self, directory: Path = INDEX_DIR):
+    def __init__(self, directory: Path = INDEX_DIR, index_class: type[CodeIndex] = CodeIndex):
         self.directory = directory
+        self.index_class = index_class
         self._loaded: dict[Path, tuple[float, CodeIndex]] = {}
 
     def indexes(self) -> list[CodeIndex]:
@@ -160,7 +185,7 @@ class IndexSet:
         for f in files:
             mtime = f.stat().st_mtime
             if f not in self._loaded or self._loaded[f][0] != mtime:
-                self._loaded[f] = (mtime, CodeIndex.load(f))
+                self._loaded[f] = (mtime, self.index_class.load(f))
         return [self._loaded[f][1] for f in files]
 
     def get(self, repo: str) -> CodeIndex | None:
@@ -171,13 +196,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Index a git repository for the agent's code tools.")
     parser.add_argument("repo", type=Path)
     parser.add_argument("--name", help="name the agent will use for this repo (default: folder name)")
+    parser.add_argument("--no-embed", action="store_true", help="keywords only: skip embeddings (no Ollama needed)")
     args = parser.parse_args()
-    data = build_index(args.repo, args.name)
+    data = build_index(args.repo, args.name, embed=not args.no_embed)
     INDEX_DIR.mkdir(parents=True, exist_ok=True)
     out = INDEX_DIR / f"{data['name']}.json"
     out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     files = len({c['path'] for c in data['chunks']})
-    print(f"indexed {data['name']} @ {data['commit']}: {files} files, {len(data['chunks'])} chunks -> {out}")
+    search = "keywords + meaning" if data.get("embed_model") else "keywords"
+    print(f"indexed {data['name']} @ {data['commit']}: {files} files, {len(data['chunks'])} chunks ({search}) -> {out}")
 
 
 if __name__ == "__main__":

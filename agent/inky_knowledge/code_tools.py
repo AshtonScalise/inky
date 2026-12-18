@@ -7,10 +7,11 @@ from __future__ import annotations
 import re
 import subprocess
 
-from .code_index import CodeIndex, IndexSet
+from .code_index import INDEX_DIR, CodeIndex, IndexSet
+from .knowledge_index import KnowledgeIndex
 
 MAX_CHARS = 12_000
-_indexes = IndexSet()
+_indexes = IndexSet(INDEX_DIR, KnowledgeIndex)  # KnowledgeIndex: keyword + meaning search when embedded
 # a commit id, HEAD~2, a tag or branch: starts alphanumeric, so it can never be read as a git option
 _REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,99}$")
 
@@ -49,12 +50,13 @@ def search_code(query: str, repo: str = "") -> dict:
     indexes = [i for i in _indexes.indexes() if not repo or i.name == repo]
     if not indexes:
         return {"status": "error", "error": f"No index for {repo or 'any repository'}. Indexed: {_repos()}."}
-    hits = sorted((h for i in indexes for h in i.search(query)), key=lambda h: h.score, reverse=True)[:5]
+    # keywords + meaning when the index has embeddings (inky-index with Ollama running), keywords otherwise
+    hits = sorted((h for i in indexes for h in i.search_passages(query)[0]), key=lambda h: h.score, reverse=True)[:5]
     matches, used = [], 0
     for h in hits:
         code = h.text[:MAX_CHARS - used]
         used += len(code)
-        matches.append({"repo": h.repo, "path": h.path, "lines": f"{h.start}-{h.end}", "code": code})
+        matches.append({"repo": h.source, "path": h.path, "lines": f"{h.start}-{h.end}", "code": code})
     return {"status": "ok", "matches": matches} if matches else {"status": "ok", "matches": [],
                                                                   "note": "No matches; try other words."}
 

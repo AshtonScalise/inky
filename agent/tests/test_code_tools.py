@@ -4,8 +4,9 @@ import subprocess
 
 import pytest
 
-from inky_agent import code_index, code_tools
-from inky_agent.code_index import CodeIndex, IndexSet, build_index, tokens
+from inky_knowledge import code_index, code_tools
+from inky_knowledge.code_index import CodeIndex, IndexSet, build_index, tokens
+from inky_knowledge.knowledge_index import KnowledgeIndex
 
 FILES = {
     "app/wake/matcher.py": "def find_wake(text):\n    '''Find the wake word in a caption.'''\n    return 'inky' in text\n",
@@ -83,7 +84,7 @@ def tools_on(repo, tmp_path, monkeypatch):
     directory = tmp_path / "indexes"
     directory.mkdir()
     (directory / "demo.json").write_text(json.dumps(build_index(repo, "demo")), encoding="utf-8")
-    monkeypatch.setattr(code_tools, "_indexes", IndexSet(directory))
+    monkeypatch.setattr(code_tools, "_indexes", IndexSet(directory, KnowledgeIndex))
     return directory
 
 
