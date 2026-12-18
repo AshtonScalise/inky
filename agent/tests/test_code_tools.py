@@ -142,6 +142,10 @@ def test_list_commits_newest_first(history):
     ({"limit": 1}, ["Tune wake (word) matching"]),
     ({"skip": 1, "limit": 1}, ["Add refund policy doc"]),
     ({"search": "WAKE (WORD)"}, ["Tune wake (word) matching"]),  # plain text, any case
+    ({"search": "matching wake"}, ["Tune wake (word) matching"]),  # all words, any order
+    ({"search": "refunds waking"}, ["Tune wake (word) matching", "Add refund policy doc"]),  # some words
+    ({"search": "refund nothing"}, ["Add refund policy doc"]),
+    ({"search": "missing nothing"}, []),
     ({"author": "alex"}, ["Add refund policy doc"]),
     ({"path": "app/wake"}, ["Tune wake (word) matching", "Initial import"]),
     ({"oldest_first": True, "limit": 1}, ["Initial import"]),

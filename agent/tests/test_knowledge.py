@@ -136,12 +136,160 @@ def referenced(question):
 
 
 def test_chime_in_finds_the_named_persons_question():
-    assert referenced("can you chime in on Ana's question") == "what does RN-214 mean?"
+    assert referenced("can you chime in on Ana's question") == ("Ana", "what does RN-214 mean?")
 
 
 def test_last_question_without_a_name_is_the_latest_one():
-    assert referenced("Inky, can you answer the last question?") == "Who knows the on-call rota?"
+    assert referenced("Inky, can you answer the last question?") == ("Sam", "Who knows the on-call rota?")
 
 
 def test_ordinary_questions_are_searched_as_asked():
     assert referenced("what does RN-305 mean") is None
+
+
+LIVE = '''alexg said out loud at 07:18:27 UTC: "can you answer my last question."
+
+Transcript from the 2 minutes before the question (spoken, and typed lines marked (chat)):
+[07:16:00] Sam Host (chat): does anyone know how often we recalibrate the dissolved oxygen probes?
+[07:17:49] alexg: So I was out at the shops earlier.
+[07:18:00] alexg: The bus was late, so I was just wondering what is the last commit you made to the repo? Where are we?
+[07:18:09] alexg: Where should we go from here?
+[07:18:14] alexg: Hey Anki, can you answer my last question?'''
+
+
+def test_my_last_question_is_the_askers_whole_question_without_earlier_tries():
+    pytest.importorskip("google.adk")
+    from knowledge_agent.agent import referenced_question
+    who, found = referenced_question("can you answer my last question.", LIVE)
+    assert who == "alexg" and found.startswith("The bus was late") and found.endswith("Where are we? Where should we go from here?")
+    assert "last commit" in found and "Anki" not in found
+
+
+# ---------- tidying the local model's answers for the chat panel ----------
+
+def tidy_answer(text):
+    pytest.importorskip("google.adk")
+    from knowledge_agent.agent import tidy_answer as tidy
+    return tidy(text)
+
+
+def test_source_lines_become_one_footer_of_real_sources():
+    answer = ("Recalibrate every **14 days**.\n\n"
+              "Source: *calibration-guide.md*, **Sensor calibration guide > When to recalibrate** table.")
+    assert tidy_answer(answer) == ("Recalibrate every **14 days**.\n\n"
+                                   "*Source: calibration-guide.md, Sensor calibration guide › When to recalibrate table*")
+
+
+def test_made_up_sources_and_links_are_dropped():
+    answer = ("Not in the docs.\n\nSource: Review of all search results for relevance to \"traffic\".\n"
+              "See [release-process.md](https://example.com/release-process.md).")
+    assert tidy_answer(answer) == "Not in the docs.\n\nSee release-process.md."
+
+
+def test_several_sources():
+    answer = "Re-provision the hub.\nSources: error-codes.md > RN codes; commit 3741bb4"
+    assert tidy_answer(answer).endswith("*Source: error-codes.md › RN codes; commit 3741bb4*")
+
+
+def test_source_paths_keep_underscores_and_brackets():
+    answer = ("Checked in main.py. Source: bot_service/app/main.py > lines 241-260; "
+              "security-policy.md > Security policy (summary)")
+    assert tidy_answer(answer) == ("Checked in main.py.\n\n*Source: bot_service/app/main.py, lines 241-260; "
+                                   "security-policy.md › Security policy (summary)*")
+
+
+def test_answers_to_someone_elses_question_start_with_their_name():
+    pytest.importorskip("google.adk")
+    from knowledge_agent.agent import address
+    assert address("Sam: no commit fixed that.", "John") == "John: no commit fixed that."
+    assert address("Yes, in 076d8fb.", "John") == "John: Yes, in 076d8fb."
+    assert address("RN-305 means a bad signature.", "") == "RN-305 means a bad signature."
+
+
+# ---------- the local model lists the questions, pick_question chooses ----------
+
+MONOLOGUE = '''alexg said out loud at 07:37:51 UTC: "could you answer the question I asked earlier?"
+
+Transcript from the 2 minutes before the question:
+[07:37:07] alexg: Can you confirm my voice is being picked up?
+[07:37:28] alexg: I was wondering what's the code freeze time for the release train anyway. Then lunch.
+[07:37:40] John Reyes: Sam, did you fix the formatting?
+[07:37:47] alexg: Was mostly emails and a long call about budgets.'''
+
+
+@pytest.fixture
+def agent_module(monkeypatch):
+    pytest.importorskip("google.adk")
+    from knowledge_agent import agent
+    monkeypatch.setattr(agent, "LOCAL", True)
+    return agent
+
+
+def model_listing(agent, monkeypatch, questions):
+    prompts = []
+
+    async def model(prompt):
+        prompts.append(prompt)
+        return json.dumps({"questions": [{"line": i, "question": q} for i, q in questions]})
+    monkeypatch.setattr(agent, "_ask_local", model)
+    return prompts
+
+
+def find(agent, request, message=MONOLOGUE):
+    import asyncio
+    return asyncio.run(agent.find_earlier_question(request, message))
+
+
+def test_meeting_remarks_and_invented_questions_are_skipped(agent_module, monkeypatch):
+    model_listing(agent_module, monkeypatch, [
+        (0, "Can you confirm my voice is being picked up?"), (1, "What is the code freeze time?"),
+        (2, "Did Sam fix the formatting?"), (3, "What was the call about?")])   # line 3 is a statement
+    assert find(agent_module, "could you answer the question I asked earlier?") == (
+        "alexg", "What is the code freeze time?")   # "I": the asker's; not John's, not the mic check
+
+
+def test_named_persons_latest_question(agent_module, monkeypatch):
+    model_listing(agent_module, monkeypatch, [(1, "What is the code freeze time?"), (2, "Did Sam fix the formatting?")])
+    assert find(agent_module, "can you chime in on John's question") == ("John Reyes", "Did Sam fix the formatting?")
+
+
+def test_a_hint_picks_among_several(agent_module):
+    lines = [("alexg", "I wondered what does error RN-305 mean?"), ("alexg", "why is traffic bad on Fridays?"),
+             ("alexg", "who leaves a shopping cart in the car park?")]
+    listed = [{"line": 0, "question": "What does error RN-305 mean?"}, {"line": 1, "question": "Why is traffic bad?"},
+              {"line": 2, "question": "Who leaves a shopping cart in the car park?"}]
+    assert agent_module.pick_question("can you answer my question about the error", lines, listed, {"alexg"}) == (
+        "alexg", "What does error RN-305 mean?")
+    assert agent_module.pick_question("can you answer my last question", lines, listed, {"alexg"}) == (
+        "alexg", "Why is traffic bad? Who leaves a shopping cart in the car park?")  # at most two lines
+
+
+def test_a_question_over_several_captions_is_joined(agent_module):
+    lines = [("alexg", "what is the last commit? Where are we?"), ("alexg", "Where should we go from here?")]
+    listed = [{"line": 0, "question": "What is the last commit?"}, {"line": 0, "question": "Where are we?"},
+              {"line": 1, "question": "Where should we go from here?"}]
+    assert agent_module.pick_question("my last question", lines, listed, {"alexg"}) == (
+        "alexg", "What is the last commit? Where are we? Where should we go from here?")
+
+
+def test_falls_back_to_question_marks_when_the_model_is_unavailable(agent_module, monkeypatch):
+    import httpx
+
+    async def down(prompt):
+        raise httpx.ConnectError("refused")
+    monkeypatch.setattr(agent_module, "_ask_local", down)
+    assert find(agent_module, "can you chime in on John's question") == ("John Reyes", "Sam, did you fix the formatting?")
+
+
+def test_ordinary_questions_skip_the_lookup(agent_module, monkeypatch):
+    async def model(prompt):
+        raise AssertionError("should not be called")
+    monkeypatch.setattr(agent_module, "_ask_local", model)
+    assert find(agent_module, "what does RN-305 mean?") is None
+
+
+def test_invented_commit_ids_are_dropped_from_sources(monkeypatch):
+    pytest.importorskip("google.adk")
+    from knowledge_agent import agent
+    monkeypatch.setattr(agent, "_commit_exists", lambda sha: sha == "076d8fb")
+    assert agent.tidy_answer("Fixed.\nSource: commit 63c8fb0; commit 076d8fb") == "Fixed.\n\n*Source: commit 076d8fb*"

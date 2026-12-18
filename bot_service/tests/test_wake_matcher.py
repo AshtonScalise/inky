@@ -30,6 +30,7 @@ TRIGGERS = [
     ("Oh, hey, Yankee.", "leading", ""),
     ("Hey, Yankee.", "leading", ""),
     ("Hey, Inki, what's on the agenda today?", "leading", "what's on the agenda today?"),
+    ("Hey Anki, can you answer my last question?", "leading", "can you answer my last question?"),
     ("Hankey what's on the agenda today?", "leading", "what's on the agenda today?"),   # merged "Hey Inky"
     ("Hinky, summarize.", "leading", "summarize."),
     ("Henke.", "leading", ""),                                                           # live test 3
@@ -58,6 +59,7 @@ NON_TRIGGERS = [
     "Yankee.",                                          # mishearing alone, no "hey": too risky
     "The Yankees won last night.",
     "Did the Yankee game finish?",
+    "I study with Anki every night.",                    # the flashcard app, no "hey"
     "Should we ask Inky?",
     "Can you send it to Inky?",
     "PG.",

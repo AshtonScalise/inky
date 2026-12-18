@@ -36,8 +36,9 @@ class WakeConfig:
     not_names: set[str] = field(default_factory=lambda: {"ink", "inks", "inked", "linky", "kinky", "pinky", "dinky",
                                                          "slinky", "inking", "inkjet"})
     # caption mishearings that are real words: only count right after "hey"/"ok"/...
-    # ("Hey, Yankee" was how Teams heard "Hey Inky" 4 times out of 6 in the live test)
-    prefix_aliases: set[str] = field(default_factory=lambda: {"yankee", "yanky", "yinky", "inkies"})
+    # ("Hey, Yankee" was how Teams heard "Hey Inky" 4 times out of 6 in the live test; later also "Hey Anki")
+    prefix_aliases: set[str] = field(default_factory=lambda: {"yankee", "yanky", "yinky", "inkies", "anki", "ankie",
+                                                              "enki"})
     # "Hey Inky" captioned as one word ("Hankey what's on the agenda today?"): counts only as the first word
     merged_wakes: set[str] = field(default_factory=lambda: {"hankey", "hanky", "hinky", "heinky", "heyinky", "hinkey",
                                                             "henke", "henkey", "henky"})

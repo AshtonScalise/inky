@@ -93,7 +93,8 @@ def list_commits(repo: str = "", limit: int = 10, skip: int = 0, search: str = "
         repo: the repository name (empty = the first indexed repository).
         limit: how many commits, 1-50.
         skip: skip this many (newest) commits first, to page further back.
-        search: only commits whose message contains this text (case-insensitive).
+        search: key words of the commit message, in any order (case-insensitive); commits with all of
+            them, or else with some of them.
         since: only commits after this, e.g. "yesterday", "2 weeks ago", "2026-12-01".
         until: only commits before this, same forms as since.
         author: only commits by this author (part of the name is enough).
@@ -103,12 +104,39 @@ def list_commits(repo: str = "", limit: int = 10, skip: int = 0, search: str = "
     index = _pick(repo)
     if isinstance(index, dict):
         return index
+    words = [_stem(w) for w in search.split()]
+    commits = _log(index, words, "--all-match", limit, skip, since, until, author, path, oldest_first)
+    note = ""
+    if isinstance(commits, list) and not commits and len(words) > 1:
+        # nothing has every word: settle for commits with any of them ("formatting Teams" -> "Format answers")
+        commits = _log(index, words, "", limit, skip, since, until, author, path, oldest_first)
+        note = "No commit has all the search words; these have some of them."
+    if isinstance(commits, dict):
+        return commits
+    if oldest_first:
+        commits = commits[max(0, int(skip)):][:max(1, min(int(limit), 50))]
+    if not commits:
+        return {"status": "ok", "repo": index.name, "commits": [], "note": "No commits match; try fewer or other filters."}
+    return {"status": "ok", "repo": index.name, "commits": commits} | ({"note": note} if note else {})
+
+
+def _stem(word: str) -> str:
+    """"formatting" -> "format", "fixed" -> "fix", "Teams" -> "Team": commit messages use other forms of a word."""
+    w = word.strip(".,;:!?\"'()")
+    for suffix in ("ting", "ing", "ied", "ed", "es", "s"):
+        if w.lower().endswith(suffix) and len(w) - len(suffix) >= 3:
+            return w[: -len(suffix)]
+    return w
+
+
+def _log(index, words, match, limit, skip, since, until, author, path, oldest_first) -> list | dict:
     args = ["log", "--format=%x1e%h%x1f%an%x1f%aI%x1f%s", "--name-only", "-i", "--fixed-strings"]
     if oldest_first:  # git applies -n before --reverse, so page manually
         args.append("--reverse")
     else:
         args += [f"-n{max(1, min(int(limit), 50))}", f"--skip={max(0, int(skip))}"]
-    for flag, value in (("--grep", search), ("--since", since), ("--until", until), ("--author", author)):
+    args += [f"--grep={w}" for w in words if w] + ([match] if match and words else [])
+    for flag, value in (("--since", since), ("--until", until), ("--author", author)):
         if value:
             args.append(f"{flag}={value}")
     args.append("--")
@@ -125,10 +153,7 @@ def list_commits(repo: str = "", limit: int = 10, skip: int = 0, search: str = "
         changed = [f for f in files.splitlines() if f.strip()]
         commits.append({"commit": sha, "author": who, "date": date, "message": subject,
                         "files": changed[:15] + ([f"... and {len(changed) - 15} more"] if len(changed) > 15 else [])})
-    if oldest_first:
-        commits = commits[max(0, int(skip)):][:max(1, min(int(limit), 50))]
-    return {"status": "ok", "repo": index.name, "commits": commits} if commits else {
-        "status": "ok", "repo": index.name, "commits": [], "note": "No commits match; try fewer or other filters."}
+    return commits
 
 
 def show_commit(commit: str, repo: str = "") -> dict:
