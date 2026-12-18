@@ -115,6 +115,58 @@ def test_rebuilt_index_is_picked_up_without_restart(tools_on, repo):
     assert code_tools.search_code("refund policy")["matches"][0]["path"] == "docs/refunds.md"
 
 
+@pytest.fixture
+def history(tools_on, repo):
+    """Three commits on top of the fixture files, by two authors."""
+    def commit(message, author, **files):
+        for rel, text in files.items():
+            (repo / rel).write_text(text)
+        subprocess.run(["git", "-C", str(repo), "add", "-A", "--", *FILES, *files], check=True)
+        subprocess.run(["git", "-C", str(repo), "-c", f"user.name={author}", "-c", "user.email=t@example.com",
+                        "commit", "-q", "-m", message], check=True)
+    commit("Initial import", "Sam Host")
+    commit("Add refund policy doc", "Alex Guest", **{"refunds.md": "30 days\n"})
+    commit("Tune wake (word) matching", "Sam Host", **{"app/wake/matcher.py": "def find_wake(t):\n    return 1\n"})
+    return repo
+
+
+def test_list_commits_newest_first(history):
+    result = code_tools.list_commits()
+    assert [c["message"] for c in result["commits"]] == [
+        "Tune wake (word) matching", "Add refund policy doc", "Initial import"]
+    assert result["commits"][0]["files"] == ["app/wake/matcher.py"] and result["commits"][0]["author"] == "Sam Host"
+
+
+@pytest.mark.parametrize("filters, messages", [
+    ({"limit": 1}, ["Tune wake (word) matching"]),
+    ({"skip": 1, "limit": 1}, ["Add refund policy doc"]),
+    ({"search": "WAKE (WORD)"}, ["Tune wake (word) matching"]),  # plain text, any case
+    ({"author": "alex"}, ["Add refund policy doc"]),
+    ({"path": "app/wake"}, ["Tune wake (word) matching", "Initial import"]),
+    ({"oldest_first": True, "limit": 1}, ["Initial import"]),
+    ({"since": "2000-01-01", "until": "1999-01-01"}, []),
+])
+def test_list_commits_filters(history, filters, messages):
+    assert [c["message"] for c in code_tools.list_commits(**filters)["commits"]] == messages
+
+
+def test_show_commit_by_id_or_ref(history):
+    sha = code_tools.list_commits(search="refund")["commits"][0]["commit"]
+    shown = code_tools.show_commit(sha)["commit"]
+    assert "Add refund policy doc" in shown and "+30 days" in shown and "Author: Alex Guest" in shown
+    assert "Tune wake" in code_tools.show_commit("HEAD")["commit"]
+    assert "Add refund policy doc" in code_tools.show_commit("HEAD~1")["commit"]
+
+
+@pytest.mark.parametrize("ref", ["--output=x.txt", "-p", "HEAD; rm -rf /", "", "deadbeef0"])
+def test_show_commit_rejects_bad_refs(history, ref):
+    assert code_tools.show_commit(ref)["status"] == "error"
+
+
+def test_history_tools_explain_unknown_repo(history):
+    assert "Indexed: demo" in code_tools.list_commits(repo="other")["error"]
+
+
 def test_cli_writes_index(repo, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(code_index, "INDEX_DIR", tmp_path / "out")
     monkeypatch.setattr("sys.argv", ["code_index", str(repo), "--name", "demo"])

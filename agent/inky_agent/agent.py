@@ -44,6 +44,9 @@ How to answer:
 - Questions about code ("where is X handled", "how does Y work", "what does Z do") go to search_code, then
   read_code for more of a file. Answer with the file path and line numbers, and quote only the lines that matter.
   Base code answers on what the tools return, not on guesses.
+- Questions about changes ("what did we commit recently", "what changed in the wake code last week", "what did
+  commit X do") go to list_commits, then show_commit for what a commit actually changed. Summarise changes in
+  plain words; don't paste diffs.
 - You can't see the screen or the chat history.
 """
 
@@ -53,5 +56,5 @@ root_agent = Agent(
     description="Answers questions about the live meeting it is listening to, and about indexed code.",
     instruction=INSTRUCTION,
     tools=[tools.get_transcript, tools.search_transcript, tools.get_meeting_info,
-           code_tools.search_code, code_tools.read_code],
+           code_tools.search_code, code_tools.read_code, code_tools.list_commits, code_tools.show_commit],
 )
